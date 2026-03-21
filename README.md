@@ -22,7 +22,7 @@ PipeWire sidetone controller for Linux. Hear yourself through your headphones wi
 ### Manual
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/mic-monitor
+git clone https://github.com/jojo2k7/mic-monitor
 cd mic-monitor
 bash install.sh
 ```
