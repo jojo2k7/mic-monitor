@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create tarball
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          tar -czf "mic-monitor-${VERSION}.tar.gz" \
+            --transform "s|^|mic-monitor-${VERSION}/|" \
+            mic_monitor scripts systemd install.sh PKGBUILD README.md LICENSE
+
+      - name: Update PKGBUILD checksum
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          SHA=$(sha256sum "mic-monitor-${VERSION}.tar.gz" | cut -d' ' -f1)
+          sed -i "s/sha256sums=('SKIP')/sha256sums=('${SHA}')/" PKGBUILD
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            mic-monitor-*.tar.gz
+            PKGBUILD
+          generate_release_notes: true

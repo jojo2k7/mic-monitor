@@ -1,0 +1,60 @@
+#!/bin/bash
+
+MIC="${MIC_MONITOR_MIC:-}"
+SINK="${MIC_MONITOR_SINK:-}"
+
+load_config() {
+    local cfg="$HOME/.config/mic-monitor.json"
+    if [[ -f "$cfg" ]]; then
+        MIC=$(python3 -c "import json,sys; d=json.load(open('$cfg')); print(d.get('mic',''))" 2>/dev/null)
+        SINK=$(python3 -c "import json,sys; d=json.load(open('$cfg')); print(d.get('sink',''))" 2>/dev/null)
+    fi
+}
+
+get_src_port() {
+    pw-link -o 2>/dev/null | grep "^${MIC}:" | head -1 | cut -d: -f2
+}
+
+get_sink_ports() {
+    pw-link -i 2>/dev/null | grep "^${SINK}:" | cut -d: -f2
+}
+
+enable() {
+    load_config
+    [[ -z "$MIC" || -z "$SINK" ]] && exit 0
+    local capture
+    for i in {1..15}; do
+        capture=$(get_src_port)
+        [[ -n "$capture" ]] && break
+        sleep 2
+    done
+    [[ -z "$capture" ]] && exit 0
+    while IFS= read -r play; do
+        pw-link "${MIC}:${capture}" "${SINK}:${play}" 2>/dev/null || true
+    done < <(get_sink_ports)
+    exit 0
+}
+
+disable() {
+    load_config
+    [[ -z "$MIC" || -z "$SINK" ]] && exit 0
+    local capture
+    capture=$(get_src_port)
+    [[ -z "$capture" ]] && exit 0
+    while IFS= read -r play; do
+        pw-link -d "${MIC}:${capture}" "${SINK}:${play}" 2>/dev/null || true
+    done < <(get_sink_ports)
+    exit 0
+}
+
+status() {
+    load_config
+    pw-link -l 2>/dev/null | grep -q "${MIC}:" && echo "active" || echo "inactive"
+}
+
+case "$1" in
+    enable)  enable  ;;
+    disable) disable ;;
+    status)  status  ;;
+    *) echo "Usage: $0 {enable|disable|status}"; exit 1 ;;
+esac
